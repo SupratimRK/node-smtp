@@ -3,7 +3,7 @@
 A self-hosted email API server that sends emails directly to recipient mail servers using DKIM signing. No third-party email service required.
 
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](https://opensource.org/licenses/ISC)
-[![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-20.x+-green.svg)](https://nodejs.org/)
 
 ## ✨ Features
 
