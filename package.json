@@ -7,6 +7,7 @@
     "start": "node server.js",
     "server": "node server.js",
     "keys": "node scripts/generate-keys.js",
+    "ssl": "node scripts/generate-ssl.js",
     "test-api": "node scripts/test-api.js",
     "test-send": "node scripts/test-api.js --send"
   },

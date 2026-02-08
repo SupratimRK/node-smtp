@@ -35,7 +35,14 @@ This creates:
 - `keys/public.pem` - For reference
 - `records/dns.txt` - DNS records to configure
 
-### 3. Configure DNS Records
+### 3. Generate SSL Certificates (Optional)
+For HTTPS support during development:
+
+```bash
+node scripts/generate-ssl.js
+```
+
+### 4. Configure DNS Records
 
 Add the DNS records from `records/dns.txt` to your domain:
 - **SPF** - Authorizes your IP to send email
@@ -157,6 +164,7 @@ node-smtp/
 ## 📚 Documentation
 
 - **[API Reference](docs/API.md)** - Complete API documentation with examples
+- **[Production Guide](docs/PRODUCTION.md)** - Ubuntu deployment instructions
 - **[.env.example](.env.example)** - All configuration options with explanations
 
 ## 🔧 Configuration
@@ -180,6 +188,15 @@ node-smtp/
 | `POOL_MAX_CONNECTIONS` | 5 | Max connections per MX host |
 | `POOL_MAX_MESSAGES` | 100 | Messages per connection |
 | `POOL_RATE_LIMIT` | 10 | Max messages per second |
+
+### Security Configuration
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SSL_ENABLED` | `false` | Enable HTTPS server |
+| `SSL_KEY_PATH` | `keys/key.pem` | Path to SSL private key |
+| `SSL_CERT_PATH` | `keys/cert.pem` | Path to SSL certificate |
+| `SMTP_TLS_REJECT_UNAUTHORIZED` | `false` | Reject invalid certs from MX hosts |
 
 ## 🧪 Testing
 
