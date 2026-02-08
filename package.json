@@ -1,0 +1,28 @@
+{
+  "name": "direct-smtp-api",
+  "version": "1.1.0",
+  "description": "Direct SMTP email API with DKIM signing and connection pooling",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "server": "node server.js",
+    "keys": "node scripts/generate-keys.js",
+    "test-api": "node scripts/test-api.js",
+    "test-send": "node scripts/test-api.js --send"
+  },
+  "keywords": [
+    "email",
+    "smtp",
+    "dkim",
+    "api",
+    "nodemailer",
+    "direct-send"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.2.1",
+    "nodemailer": "^8.0.1"
+  }
+}
