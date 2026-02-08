@@ -10,11 +10,35 @@
  *   - records/dns.txt     - DNS records to configure
  */
 
-process.loadEnvFile();
+// Load environment variables
+try {
+    process.loadEnvFile();
+} catch (error) {
+    if (error.code === 'ENOENT') {
+        console.error('\n❌ Error: .env file not found.');
+        console.error('Please create a .env file in the project root with the required environment variables.');
+        process.exit(1);
+    } else {
+        throw error;
+    }
+}
 
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+
+// Check for required environment variables
+const requiredEnvVars = ['MAIL_DOMAIN', 'DKIM_SELECTOR'];
+const missingVars = requiredEnvVars.filter(varName => !process.env[varName]);
+
+if (missingVars.length > 0) {
+    console.error('\n❌ Error: Missing required environment variables:');
+    missingVars.forEach(varName => {
+        console.error(`   - ${varName}`);
+    });
+    console.error('\nPlease set these variables in your .env file.');
+    process.exit(1);
+}
 
 // Configuration from environment
 const MAIL_DOMAIN = process.env.MAIL_DOMAIN || 'example.com';

@@ -9,7 +9,17 @@
  */
 
 // Load environment variables
-process.loadEnvFile();
+try {
+    process.loadEnvFile();
+} catch (error) {
+    if (error.code === 'ENOENT') {
+        console.error('\n❌ Error: .env file not found.');
+        console.error('Please create a .env file in the project root with the required environment variables.');
+        process.exit(1);
+    } else {
+        throw error;
+    }
+}
 
 const express = require('express');
 const crypto = require('crypto');

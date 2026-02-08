@@ -11,7 +11,17 @@
  *   --send    Actually send a test email (requires MAIL_TO in .env)
  */
 
-process.loadEnvFile();
+// Load environment variables (optional for this script)
+try {
+    process.loadEnvFile();
+} catch (error) {
+    if (error.code === 'ENOENT') {
+        // .env file not found, but not required for this script
+        console.log('ℹ️  No .env file found, using defaults or command line arguments');
+    } else {
+        throw error;
+    }
+}
 
 const BASE_URL = process.env.EMAIL_API_URL || `http://localhost:${process.env.API_PORT || 3000}`;
 const API_KEY = process.env.API_KEY || process.argv.find(arg => arg.startsWith('--key='))?.split('=')[1];
@@ -120,7 +130,7 @@ async function runTests() {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': 'Bearer invalid_key_123'
+                'Authorization': 'Bearer msk_invalid_key_123'
             },
             body: JSON.stringify({})
         };
