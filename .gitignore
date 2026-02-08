@@ -5,8 +5,7 @@ node_modules/
 .env
 
 # DKIM private key (sensitive!)
-keys/private.pem
-private.pem
+keys/
 
 # Generated records (may contain sensitive IPs)
 records/
