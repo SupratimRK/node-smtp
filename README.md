@@ -59,10 +59,13 @@ cp .env.example .env
 Edit `.env` with your settings:
 
 ```env
-# Network (at least one IP required, both enables failover)
-MAIL_IPV4=203.0.113.10
-MAIL_IPV6=2001:db8::1
-MAIL_IP_PREFERENCE=auto  # Options: auto, ipv4, ipv6
+# Network Configuration
+# ⚠️  For Cloud VMs (AWS, GCP, etc.):
+# Leave MAIL_IPV4/MAIL_IPV6 empty to use the system default route.
+# Setting a Public IP that is not local to the instance will cause bind errors.
+MAIL_IPV4=""
+MAIL_IPV6=""
+MAIL_IP_PREFERENCE=auto
 
 # Domain settings
 MAIL_DOMAIN=yourdomain.com
@@ -172,9 +175,9 @@ node-smtp/
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `MAIL_IPV4` | One of IPv4/IPv6 | Server's public IPv4 address |
-| `MAIL_IPV6` | One of IPv4/IPv6 | Server's public IPv6 address |
-| `MAIL_IP_PREFERENCE` | No | IP preference: `auto`, `ipv4`, `ipv6` (default: `auto`) |
+| `MAIL_IPV4` | No | Public IPv4 to bind to. **Leave empty** for cloud VMs (AWS/GCP) to use system default. |
+| `MAIL_IPV6` | No | Public IPv6 to bind to. **Leave empty** for cloud VMs. |
+| `MAIL_IP_PREFERENCE` | No | Preference: `auto`, `ipv4`, `ipv6` (default: `auto`). Only if IPs are set. |
 | `MAIL_DOMAIN` | Yes | Your sending domain |
 | `MAIL_HOSTNAME` | No | Server hostname (HELO) - matches PTR |
 | `DKIM_SELECTOR` | Yes | DKIM selector (e.g., `default`) |

@@ -266,8 +266,8 @@ curl http://localhost:3000/health
 
 | Variable           | Required | Description                                    |
 |--------------------|----------|------------------------------------------------|
-| `MAIL_IPV4`        | One of*  | IPv4 address for outgoing connections          |
-| `MAIL_IPV6`        | One of*  | IPv6 address for outgoing connections          |
+| `MAIL_IPV4`        | One of*  | Public IPv4 (Leave empty for cloud VMs to use default route)   |
+| `MAIL_IPV6`        | One of*  | Public IPv6 (Leave empty for cloud VMs)                        |
 | `MAIL_IP_PREFERENCE` | No     | IP preference: `auto`, `ipv4`, `ipv6` (default: `auto`) |
 | `MAIL_DOMAIN`      | Yes      | Your email domain (for HELO and DKIM)          |
 | `MAIL_HOSTNAME`    | No       | Server hostname (HELO) - matches PTR           |
