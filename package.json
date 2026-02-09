@@ -11,7 +11,8 @@
     "dns": "node scripts/verify-dns.js",
     "test-api": "node scripts/test-api.js",
     "test-send": "node scripts/test-api.js --send",
-    "test-ssl": "node scripts/test-ssl-send.js"
+    "test-ssl": "node scripts/test-ssl-send.js",
+    "prod-send": "node production/send-prod-email.js"
   },
   "keywords": [
     "email",
