@@ -8,6 +8,7 @@ A self-hosted email API server that sends emails directly to recipient mail serv
 ## ✨ Features
 
 - **Direct SMTP Delivery** - Send emails directly to recipient mail servers (MX lookup)
+- **One-Click Unsubscribe** - Automatic support for RFC 8058 (List-Unsubscribe-Post)
 - **DKIM Signing** - Cryptographic signatures for email authenticity
 - **Connection Pooling** - Efficient connection reuse with rate limiting (configurable)
 - **IPv4 & IPv6 Support** - Use either or both with automatic failover
@@ -175,6 +176,7 @@ node-smtp/
 | `MAIL_IPV6` | One of IPv4/IPv6 | Server's public IPv6 address |
 | `MAIL_IP_PREFERENCE` | No | IP preference: `auto`, `ipv4`, `ipv6` (default: `auto`) |
 | `MAIL_DOMAIN` | Yes | Your sending domain |
+| `MAIL_HOSTNAME` | No | Server hostname (HELO) - matches PTR |
 | `DKIM_SELECTOR` | Yes | DKIM selector (e.g., `default`) |
 | `MAIL_FROM` | Yes | Default sender address |
 | `API_PORT` | No | Server port (default: 3000) |

@@ -1,109 +1,195 @@
 #!/bin/bash
 
-# Setup Production SSL Script
-# Usage: ./scripts/setup-prod-ssl.sh [domain]
+# Setup Production Email Node Server
+# Usage: ./scripts/setup-prod-ssl.sh [domain] [email]
 
 set -e
 
 DOMAIN=$1
+EMAIL=$2
+
+# Colors
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+RED='\033[0;31m'
+NC='\033[0m' # No Color
 
 if [ -z "$DOMAIN" ]; then
-    echo "❌ Error: Domain name is required."
-    echo "Usage: ./scripts/setup-prod-ssl.sh <yourdomain.com>"
+    echo -e "${RED}❌ Error: Domain name is required.${NC}"
+    echo "Usage: ./scripts/setup-prod-ssl.sh <yourdomain.com> [admin_email]"
     exit 1
 fi
 
-echo "🚀 Starting Production SSL Setup for: $DOMAIN"
-
-# 1. Install Certbot if not present
-if ! command -v certbot &> /dev/null; then
-    echo "📦 Installing Certbot..."
-    sudo apt-get update
-    sudo apt-get install -y certbot
-else
-    echo "✅ Certbot is successfully installed."
+if [ -z "$EMAIL" ]; then
+    EMAIL="admin@$DOMAIN"
+    echo -e "${YELLOW}⚠️  No email provided. Using default: $EMAIL${NC}"
 fi
 
-# 2. Check if running as root (or can sudo)
-if [ "$EUID" -ne 0 ]; then 
-    echo "⚠️  Note: You might be asked for your sudo password to run certbot."
-fi
+echo -e "${GREEN}🚀 Starting Production Setup for: $DOMAIN${NC}"
 
-# 3. Generate Certificate
-echo "🔐 Requesting SSL Certificate (via HTTP challenge)..."
-echo "   Applying for: $DOMAIN"
-# Use --standalone mode. This requires port 80 to be free.
-# If process is running on port 80, we might need to stop it or use webroot.
-# Assuming this script is run *before* starting the app on port 80/443 for the first time,
-# or user manually stops conflicting services.
+# ==========================================
+# 1. Helper Functions
+# ==========================================
 
-# Check if port 80 is in use
-if sudo lsof -i :80 > /dev/null; then
-    echo "⚠️  Port 80 is in use. Attempting to stop node-smtp service..."
-    pm2 stop email-api || true
-fi
+generate_key() {
+    # Generate a secure random key with msk_ prefix
+    echo "msk_$(openssl rand -hex 24)"
+}
 
-sudo certbot certonly --standalone -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN"
+get_public_ipv4() {
+    curl -4 -s ifconfig.me || echo ""
+}
 
-CERT_PATH="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
-KEY_PATH="/etc/letsencrypt/live/$DOMAIN/privkey.pem"
+get_public_ipv6() {
+    curl -6 -s ifconfig.co || echo ""
+}
 
-if [ ! -f "$CERT_PATH" ]; then
-    echo "❌ Error: Certificate generation failed or file not found at $CERT_PATH"
-    exit 1
-fi
-
-echo "✅ Certificate generated successfully!"
-
-# 4. Update .env file
-ENV_FILE=".env"
-if [ ! -f "$ENV_FILE" ]; then
-    echo "⚠️  .env file not found. Copying from .env.example..."
-    cp .env.example .env
-fi
-
-echo "📝 Updating .env configuration..."
-
-# Function to update or add env var
+# Function to update or add env var with QUOTES
 update_env() {
     local key=$1
     local value=$2
-    if grep -q "^$key=" "$ENV_FILE"; then
-        # Use a different delimiter for sed to avoid issues with slashes in paths
-        sed -i "s|^$key=.*|$key=$value|" "$ENV_FILE"
+    local file=$3
+    
+    if grep -q "^$key=" "$file"; then
+        # Use a different delimiter for sed and ensure quotes
+        sed -i "s|^$key=.*|$key=\"$value\"|" "$file"
     else
-        echo "$key=$value" >> "$ENV_FILE"
+        echo "$key=\"$value\"" >> "$file"
     fi
 }
 
-update_env "SSL_ENABLED" "true"
-update_env "SSL_KEY_PATH" "$KEY_PATH"
-update_env "SSL_CERT_PATH" "$CERT_PATH"
-update_env "MAIL_DOMAIN" "$DOMAIN"
-update_env "SMTP_TLS_REJECT_UNAUTHORIZED" "true"
+# ==========================================
+# 2. Install Dependencies
+# ==========================================
 
-echo "✅ .env updated with SSL paths."
+echo -e "\n${YELLOW}📦 checking dependencies...${NC}"
 
-# 5. Fix permissions (Optional but recommended for non-root apps)
-# This is tricky. Simplest way for a standalone setup is to copy keys to a local 'keys/prod' dir
-# OR allow the current user to read them.
-# For now, we'll suggest a permissions fix in the output.
+if ! command -v certbot &> /dev/null; then
+    echo "   Installing Certbot..."
+    sudo apt-get update
+    sudo apt-get install -y certbot python3-certbot-nginx
+fi
 
-echo ""
-echo "🎉 Setup Complete!"
-echo "   Domain: $DOMAIN"
-echo "   Cert:   $CERT_PATH"
-echo "   Key:    $KEY_PATH"
-echo ""
-echo "🔑 Fixing permissions for SSL archives..."
-# Allow current user (and others) to read the certificates
-# This is necessary for the node process to read the keys on startup/restart
-sudo chmod -R 755 /etc/letsencrypt/live/
-sudo chmod -R 755 /etc/letsencrypt/archive/
-sudo chmod -R 755 /etc/letsencrypt/live/$DOMAIN/
-sudo chmod -R 755 /etc/letsencrypt/archive/$DOMAIN/
+if ! command -v nginx &> /dev/null; then
+    echo "   Installing Nginx..."
+    sudo apt-get install -y nginx
+fi
 
-echo "✅ Permissions updated."
-echo ""
-echo "🚀 You can now start your server:"
-echo "   pm2 start ecosystem.config.js"
+echo -e "${GREEN}✅ Dependencies installed.${NC}"
+
+# ==========================================
+# 3. Network Configuration (Auto-detect)
+# ==========================================
+
+echo -e "\n${YELLOW}🌐 Detecting Network Configuration...${NC}"
+
+IPV4=$(get_public_ipv4)
+IPV6=$(get_public_ipv6)
+
+echo "   IPv4: $IPV4"
+echo "   IPv6: $IPV6"
+
+# ==========================================
+# 4. Generate .env File
+# ==========================================
+
+ENV_FILE=".env"
+if [ ! -f "$ENV_FILE" ]; then
+    echo -e "\n${YELLOW}⚠️  .env file not found. Creating from scratch...${NC}"
+    touch "$ENV_FILE"
+fi
+
+echo -e "\n${GREEN}📝 Updating .env configuration...${NC}"
+
+# Generate API Key if not exists
+CURRENT_KEY=$(grep "^API_KEY=" "$ENV_FILE" | cut -d'"' -f2 | cut -d'=' -f2)
+if [ -z "$CURRENT_KEY" ]; then
+    NEW_KEY=$(generate_key)
+    echo "   Generated new API Key: $NEW_KEY"
+    update_env "API_KEY" "$NEW_KEY" "$ENV_FILE"
+fi
+
+# Network Settings
+update_env "MAIL_IPV4" "$IPV4" "$ENV_FILE"
+update_env "MAIL_IPV6" "$IPV6" "$ENV_FILE"
+update_env "MAIL_IP_PREFERENCE" "auto" "$ENV_FILE"
+
+# Domain Settings
+update_env "MAIL_DOMAIN" "$DOMAIN" "$ENV_FILE"
+update_env "MAIL_HOSTNAME" "mail.$DOMAIN" "$ENV_FILE"
+update_env "MAIL_FROM" "noreply@$DOMAIN" "$ENV_FILE"
+update_env "DKIM_SELECTOR" "default" "$ENV_FILE"
+
+# App Port (Run internally on 3000)
+update_env "API_PORT" "3000" "$ENV_FILE"
+
+# SSL (Disabled in Node, handled by Nginx)
+update_env "SSL_ENABLED" "false" "$ENV_FILE"
+
+# SMTP Security
+update_env "SMTP_TLS_REJECT_UNAUTHORIZED" "true" "$ENV_FILE"
+
+echo -e "${GREEN}✅ .env updated successfully.${NC}"
+
+# ==========================================
+# 5. Nginx & SSL Setup
+# ==========================================
+
+echo -e "\n${YELLOW}🔒 Configuring Nginx & SSL...${NC}"
+
+NGINX_CONF="/etc/nginx/sites-available/$DOMAIN"
+
+# Create Nginx Config
+sudo bash -c "cat > $NGINX_CONF" <<EOF
+server {
+    server_name $DOMAIN;
+
+    location / {
+        proxy_pass http://localhost:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host \$host;
+        proxy_cache_bypass \$http_upgrade;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+    }
+
+    listen 80;
+}
+EOF
+
+# Link config
+if [ ! -f "/etc/nginx/sites-enabled/$DOMAIN" ]; then
+    sudo ln -s "$NGINX_CONF" "/etc/nginx/sites-enabled/"
+fi
+
+# Remove default if using root domain and it conflicts (optional, safe to skip usually)
+# sudo rm -f /etc/nginx/sites-enabled/default
+
+# Test Nginx
+sudo nginx -t
+
+# Reload Nginx
+sudo systemctl reload nginx
+
+# Obtain SSL Cert using Certbot Nginx plugin
+# This automatically modifies the Nginx config to add SSL
+if sudo certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect; then
+    echo -e "${GREEN}✅ SSL Certificate obtained and Nginx configured!${NC}"
+else
+    echo -e "${RED}❌ SSL Setup Failed. Please check logs.${NC}"
+    exit 1
+fi
+
+# ==========================================
+# 6. PM2 Setup (Optional)
+# ==========================================
+
+echo -e "\n${YELLOW}🚀 Finalizing...${NC}"
+
+echo -e "${GREEN}🎉 Setup Complete!${NC}"
+echo -e "   1. Start your app: ${YELLOW}pm2 start ecosystem.config.js${NC}"
+echo -e "   2. Your API is accessible at: ${GREEN}https://$DOMAIN${NC}"
+echo -e "   3. Your API Key is in .env"

@@ -50,7 +50,7 @@ const options = {
     headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${API_KEY}`,
-        'Content-Length': payload.length
+        'Content-Length': Buffer.byteLength(payload)
     },
     // For self-signed certs in development
     rejectUnauthorized: false

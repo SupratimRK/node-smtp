@@ -52,7 +52,14 @@ Send a single email to one or more recipients.
 \* `from` is optional if `MAIL_FROM` is set in environment  
 \*\* Either `html` or `text` is required
 
+#### Unsubscribe Headers (Google/Yahoo Requirement)
+
+To support **One-Click Unsubscribe** (required for bulk senders), you can include the `List-Unsubscribe` header in the `headers` object.
+
+- If you provide `List-Unsubscribe` (e.g., `<mailto:unsubscribe@domain.com>, <https://domain.com/unsubscribe>`), the server will **automatically** append the required `List-Unsubscribe-Post: List-Unsubscribe=One-Click` header for you.
+
 #### Attachments Format
+
 
 ```json
 {
@@ -116,6 +123,24 @@ curl -X POST http://localhost:3000/emails \
   ]
 }
 ```
+
+#### Example: One-Click Unsubscribe
+
+```bash
+curl -X POST http://localhost:3000/emails \
+  -H "Authorization: Bearer msk_your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "to": ["user@example.com"],
+    "subject": "Newsletter",
+    "html": "<p>Weekly news...</p>",
+    "headers": {
+      "List-Unsubscribe": "<mailto:unsub@domain.com>, <https://domain.com/unsub>"
+    }
+  }'
+```
+# The server will automatically add: "List-Unsubscribe-Post: List-Unsubscribe=One-Click"
+
 
 ---
 
@@ -245,6 +270,7 @@ curl http://localhost:3000/health
 | `MAIL_IPV6`        | One of*  | IPv6 address for outgoing connections          |
 | `MAIL_IP_PREFERENCE` | No     | IP preference: `auto`, `ipv4`, `ipv6` (default: `auto`) |
 | `MAIL_DOMAIN`      | Yes      | Your email domain (for HELO and DKIM)          |
+| `MAIL_HOSTNAME`    | No       | Server hostname (HELO) - matches PTR           |
 | `DKIM_SELECTOR`    | Yes      | DKIM selector (e.g., `default`)                |
 | `MAIL_FROM`        | No       | Default sender address                         |
 | `API_PORT`         | No       | API server port (default: 3000)                |
