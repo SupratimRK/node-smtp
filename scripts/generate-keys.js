@@ -120,7 +120,29 @@ const dnsRecordContent = `# ═════════════════�
 
 
 # ───────────────────────────────────────────────────────────────────────────────
-# 1. SPF RECORD - Authorizes your server to send email
+# 1. A / AAAA RECORD - Server Hostname
+# ───────────────────────────────────────────────────────────────────────────────
+#
+# Points your mail hostname (e.g. mail.example.com, smtp.example.com) to your server's IP.
+# Required for:
+#   - Your apps connecting to this relay
+#   - HELO/EHLO validation by other mail servers
+#   - Reverse DNS (PTR) alignment
+#
+# Replace 'mail' with your hostname subcommand (e.g. 'smtp').
+
+Type:   A
+Name:   mail (or smtp, or @)
+Value:  ${MAIL_IPV4 || 'Your IPv4 Address'}
+
+# If you have IPv6:
+Type:   AAAA
+Name:   mail (or smtp, or @)
+Value:  ${MAIL_IPV6 || 'Your IPv6 Address'}
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# 2. SPF RECORD - Authorizes your server to send email
 # ───────────────────────────────────────────────────────────────────────────────
 #
 # SPF (Sender Policy Framework) tells receiving servers which IPs are allowed

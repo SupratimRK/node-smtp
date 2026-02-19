@@ -27,6 +27,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 const EmailService = require('./lib/email-service');
 
+const LocalSMTPServer = require('./lib/smtp-server');
+
 const app = express();
 const PORT = process.env.API_PORT || 3000;
 const API_KEY = process.env.API_KEY;
@@ -50,6 +52,15 @@ if (!API_KEY.startsWith(API_KEY_PREFIX)) {
 // Initialize email service
 const emailService = new EmailService();
 
+// Initialize Local SMTP Server
+let smtpServer;
+try {
+    smtpServer = new LocalSMTPServer(emailService);
+    smtpServer.start();
+} catch (err) {
+    console.error('Failed to initialize SMTP server:', err);
+}
+
 // Middleware
 app.use(express.json({ limit: '10mb' }));
 
@@ -59,6 +70,8 @@ app.use((req, res, next) => {
     console.log(`[${timestamp}] ${req.method} ${req.path}`);
     next();
 });
+
+
 
 // Generate a simple request ID using crypto
 function generateRequestId() {
@@ -329,7 +342,12 @@ server.on('listening', () => {
     console.log('\n' + '═'.repeat(60));
     console.log('  📧 DIRECT SMTP EMAIL API SERVER');
     console.log('═'.repeat(60));
-    console.log(`  🌐 Server:   ${protocol}://localhost:${PORT}`);
+    console.log(`  🌐 HTTP API: ${protocol}://localhost:${PORT}`);
+    if (smtpServer) {
+        console.log(`  📬 SMTP Port: ${smtpServer.port} (Connect your app here)`);
+        console.log(`     Auth:      User='${process.env.INCOMING_SMTP_USER || 'api'}' Pass='${process.env.INCOMING_SMTP_PASS ? '******' : 'API_KEY'}'`);
+    }
+    console.log(`  🚀 Mode:     ${emailService.config.smtp.host ? 'RELAY (via ' + emailService.config.smtp.host + ')' : 'DIRECT SEND'}`);
     console.log('─'.repeat(60));
     console.log('  Endpoints:');
     console.log('    POST /emails       - Send email');
@@ -373,6 +391,12 @@ server.on('listening', () => {
 const gracefulShutdown = async (signal) => {
     console.log(`\n📴 ${signal} received. Shutting down gracefully...`);
     
+    // Close SMTP Server
+    if (smtpServer) {
+        smtpServer.stop();
+        console.log('   ✓ Local SMTP server closed');
+    }
+
     // Close HTTP server
     server.close(() => {
         console.log('   ✓ HTTP server closed');
