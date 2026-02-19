@@ -280,6 +280,46 @@ app.post('/emails/batch', authenticate, async (req, res) => {
 });
 
 // ============================================
+// VERIFY EMAIL - POST /verify
+// ============================================
+app.post('/verify', authenticate, async (req, res) => {
+    const startTime = Date.now();
+    const requestId = generateRequestId();
+
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(422).json({
+                statusCode: 422,
+                message: 'Email is required',
+                name: 'validation_error'
+            });
+        }
+
+        const result = await emailService.verifyEmail(email);
+
+        const responseTime = Date.now() - startTime;
+
+        return res.status(200).json({
+            data: result,
+            _meta: {
+                request_id: requestId,
+                response_time_ms: responseTime
+            }
+        });
+
+    } catch (error) {
+        console.error('Email verification error:', error);
+        return res.status(500).json({
+            statusCode: 500,
+            message: error.message,
+            name: 'internal_error'
+        });
+    }
+});
+
+// ============================================
 // 404 Handler
 // ============================================
 app.use((req, res) => {
@@ -352,6 +392,7 @@ server.on('listening', () => {
     console.log('  Endpoints:');
     console.log('    POST /emails       - Send email');
     console.log('    POST /emails/batch - Batch send emails');
+    console.log('    POST /verify       - Verify email existence');
     console.log('    GET  /health       - Health check');
     console.log('─'.repeat(60));
     console.log('  Network:');

@@ -92,6 +92,7 @@ npm start
   Endpoints:
     POST /emails       - Send email
     POST /emails/batch - Batch send emails
+    POST /verify       - Verify email existence
     GET  /health       - Health check
 ────────────────────────────────────────────────────────────
   Network:
@@ -142,6 +143,48 @@ curl -X POST http://localhost:3000/emails \
 ```bash
 curl http://localhost:3000/health
 ```
+
+### Verify Email Address
+
+Check if an email address exists and analyze its type (Syntax, DNS, SMTP, Role, Disposable).
+
+```bash
+curl -X POST http://localhost:3000/verify \
+  -H "Authorization: Bearer msk_your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{"email": "support@mailinator.com"}'
+```
+
+#### Response
+
+```json
+{
+  "data": {
+    "email": "support@mailinator.com",
+    "isValid": true,  // Technical validity checks only
+    "checks": {
+      "syntax": true,
+      "domain": true,
+      "mailbox": true,
+      "isDisposable": true,        // WARNING: Disposable domain!
+      "isRoleAccount": true,       // WARNING: Role based (support@...)!
+      "isFreeProvider": false
+    },
+    "details": [
+      "Disposable email domain detected",
+      "Role-based account detected"
+    ]
+  }
+}
+```
+
+The validation checks for:
+1.  **Syntax**: RegEx validation
+2.  **Domain (MX)**: DNS resolution
+3.  **Disposable**: Checks against known temp-mail domains (e.g. mailinator, temp-mail)
+4.  **Role Account**: Checks for admin, support, sales, etc.
+5.  **Free Provider**: Checks for free domains (gmail, yahoo, etc.)
+6.  **Mailbox Existence**: SMTP handshake (RCPT TO) check
 
 ## 📁 Project Structure
 

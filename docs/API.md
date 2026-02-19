@@ -8,6 +8,7 @@ Complete API documentation for the Direct SMTP Email API server.
 - [Endpoints](#endpoints)
   - [POST /emails](#post-emails---send-email)
   - [POST /emails/batch](#post-emailsbatch---batch-send)
+  - [POST /verify](#post-verify---verify-email)
   - [GET /health](#get-health---health-check)
 - [Configuration](#configuration)
 - [JavaScript Client](#javascript-client)
@@ -208,6 +209,57 @@ curl -X POST http://localhost:3000/emails/batch \
   }
 }
 ```
+---
+
+### POST `/verify` - Verify Email
+
+Verify an email address using multiple checks: Syntax, DNS (MX), SMTP Handshake (Mailbox), Role Account, and Disposable Domain.
+
+#### Request Body
+
+| Field      | Type             | Required | Description                            |
+|------------|------------------|----------|----------------------------------------|
+| `email`    | string           | Yes      | The email address to verify            |
+
+#### Example Request
+
+```bash
+curl -X POST http://localhost:3000/verify \
+  -H "Authorization: Bearer msk_your_api_key" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "support@mailinator.com"
+  }'
+```
+
+#### Response (200 OK)
+
+```json
+{
+  "data": {
+    "email": "support@mailinator.com",
+    "isValid": true,  // Technical validity (Syntax + Domain + Mailbox)
+    "checks": {
+      "syntax": true,
+      "domain": true,
+      "mailbox": true,
+      "isDisposable": true,        // WARNING: Disposable domain!
+      "isRoleAccount": true,       // WARNING: Role based (support@...)!
+      "isFreeProvider": false
+    },
+    "details": [
+      "Disposable email domain detected",
+      "Role-based account detected"
+    ]
+  },
+  "_meta": {
+    "request_id": "req_123...",
+    "response_time_ms": 450
+  }
+}
+```
+
+> **Note:** The `isValid` field generally reflects technical validity (syntax + mx + mailbox existence). It does **not** automatically fail disposable or role-based emails, as those are policy decisions. You should inspect `checks.isDisposable` and `checks.isRoleAccount` to apply your own business logic.
 
 ---
 
