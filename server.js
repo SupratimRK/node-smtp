@@ -22,7 +22,6 @@ try {
 }
 
 const express = require('express');
-const https = require('https');
 const fs = require('fs');
 const crypto = require('crypto');
 const EmailService = require('./lib/email-service');
@@ -346,37 +345,8 @@ app.use((err, req, res, next) => {
 // START SERVER
 // ============================================
 
-let server;
-let protocol = 'http';
-let sslEnabled = process.env.SSL_ENABLED === 'true';
-
-if (sslEnabled) {
-    try {
-        const keyPath = process.env.SSL_KEY_PATH || 'keys/key.pem';
-        const certPath = process.env.SSL_CERT_PATH || 'keys/cert.pem';
-
-        if (!fs.existsSync(keyPath) || !fs.existsSync(certPath)) {
-            console.error('\n❌ SSL Error: Certificate files not found');
-            console.error(`   Key:  ${keyPath}`);
-            console.error(`   Cert: ${certPath}`);
-            console.error('   Please generate keys or set SSL_ENABLED=false');
-            process.exit(1);
-        }
-
-        const options = {
-            key: fs.readFileSync(keyPath),
-            cert: fs.readFileSync(certPath)
-        };
-
-        server = https.createServer(options, app).listen(PORT);
-        protocol = 'https';
-    } catch (err) {
-        console.error('\n❌ SSL Error:', err.message);
-        process.exit(1);
-    }
-} else {
-    server = app.listen(PORT);
-}
+const server = app.listen(PORT);
+const protocol = 'http';
 
 server.on('listening', () => {
     console.log('\n' + '═'.repeat(60));
@@ -404,7 +374,7 @@ server.on('listening', () => {
     }
     console.log('─'.repeat(60));
     console.log('  Security:');
-    console.log(`    API Server:        ${sslEnabled ? 'HTTPS' : 'HTTP'}`);
+    console.log(`    API Server:        HTTP`);
     console.log(`    SMTP TLS:          ${emailService.config.tls.rejectUnauthorized ? 'Strict (Reject Unauthorized)' : 'Relaxed (Accept Unauthorized)'}`);
     console.log('─'.repeat(60));
     const poolEnabled = emailService.config.pool.enabled;

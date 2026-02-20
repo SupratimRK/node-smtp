@@ -86,7 +86,6 @@ MAIL_IPV4="203.0.113.10"
 MAIL_IPV6="2001:db8::1"
 MAIL_DOMAIN="toolhub.live"
 API_KEY="msk_..."
-SSL_ENABLED="false"       # SSL handled by Nginx
 ```
 
 ## 5. Process Management (PM2)

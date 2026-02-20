@@ -36,14 +36,7 @@ This creates:
 - `keys/public.pem` - For reference
 - `records/dns.txt` - DNS records to configure
 
-### 3. Generate SSL Certificates (Optional)
-For HTTPS support during development:
-
-```bash
-node scripts/generate-ssl.js
-```
-
-### 4. Configure DNS Records
+### 3. Configure DNS Records
 
 Add the DNS records from `records/dns.txt` to your domain:
 - **SPF** - Authorizes your IP to send email
@@ -241,9 +234,6 @@ node-smtp/
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `SSL_ENABLED` | `false` | Enable HTTPS server |
-| `SSL_KEY_PATH` | `keys/key.pem` | Path to SSL private key |
-| `SSL_CERT_PATH` | `keys/cert.pem` | Path to SSL certificate |
 | `SMTP_TLS_REJECT_UNAUTHORIZED` | `false` | Reject invalid certs from MX hosts |
 
 ## 🧪 Testing

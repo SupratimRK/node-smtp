@@ -42,10 +42,19 @@ if (missingVars.length > 0) {
 
 // Configuration from environment
 const MAIL_DOMAIN = process.env.MAIL_DOMAIN || 'example.com';
+const MAIL_HOSTNAME = process.env.MAIL_HOSTNAME || MAIL_DOMAIN;
 const MAIL_IPV4 = process.env.MAIL_IPV4;
 const MAIL_IPV6 = process.env.MAIL_IPV6;
 const DKIM_SELECTOR = process.env.DKIM_SELECTOR || 'default';
 const DMARC_EMAIL = process.env.MAIL_FROM || `admin@${MAIL_DOMAIN}`;
+
+// Determine exact DNS name format for the A record
+let aRecordName = '@';
+if (MAIL_HOSTNAME !== MAIL_DOMAIN && MAIL_HOSTNAME.endsWith(`.${MAIL_DOMAIN}`)) {
+    aRecordName = MAIL_HOSTNAME.replace(`.${MAIL_DOMAIN}`, '');
+} else if (MAIL_HOSTNAME !== MAIL_DOMAIN) {
+    aRecordName = MAIL_HOSTNAME;
+}
 
 // Paths
 const ROOT_DIR = path.join(__dirname, '..');
@@ -67,11 +76,11 @@ console.log(`  Domain:   ${MAIL_DOMAIN}`);
 console.log(`  Selector: ${DKIM_SELECTOR}`);
 console.log('─'.repeat(60));
 
-// Generate 2048-bit RSA key pair
-console.log('\n⏳ Generating 2048-bit RSA key pair...');
+// Generate 1024-bit RSA key pair
+console.log('\n⏳ Generating 1024-bit RSA key pair...');
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
-    modulusLength: 2048,
+    modulusLength: 1024,
     publicKeyEncoding: {
         type: 'spki',
         format: 'pem'
@@ -123,21 +132,19 @@ const dnsRecordContent = `# ═════════════════�
 # 1. A / AAAA RECORD - Server Hostname
 # ───────────────────────────────────────────────────────────────────────────────
 #
-# Points your mail hostname (e.g. mail.example.com, smtp.example.com) to your server's IP.
+# Points your mail hostname (${MAIL_HOSTNAME}) to your server's IP.
 # Required for:
-#   - Your apps connecting to this relay
-#   - HELO/EHLO validation by other mail servers
+#   - HELO/EHLO validation by recipient mail servers
 #   - Reverse DNS (PTR) alignment
-#
-# Replace 'mail' with your hostname subcommand (e.g. 'smtp').
+#   - Providing the 'mailed-by' header (in Gmail and others)
 
 Type:   A
-Name:   mail (or smtp, or @)
+Name:   ${aRecordName}
 Value:  ${MAIL_IPV4 || 'Your IPv4 Address'}
 
 # If you have IPv6:
 Type:   AAAA
-Name:   mail (or smtp, or @)
+Name:   ${aRecordName}
 Value:  ${MAIL_IPV6 || 'Your IPv6 Address'}
 
 
@@ -149,7 +156,7 @@ Value:  ${MAIL_IPV6 || 'Your IPv6 Address'}
 # to send email on behalf of your domain.
 
 Type:   TXT
-Name:   @ (or ${MAIL_DOMAIN})
+Name:   @
 Value:  ${spfRecord}
 
 # Note: 
@@ -160,11 +167,11 @@ Value:  ${spfRecord}
 
 
 # ───────────────────────────────────────────────────────────────────────────────
-# 2. DKIM RECORD - Cryptographic signature for emails
+# 3. DKIM RECORD - Cryptographic signature for emails
 # ───────────────────────────────────────────────────────────────────────────────
 #
 # DKIM (DomainKeys Identified Mail) adds a cryptographic signature to emails
-# that proves they came from your domain.
+# that proves they came from your domain. This provides the 'signed-by' header.
 
 Type:   TXT
 Name:   ${DKIM_SELECTOR}._domainkey
@@ -177,7 +184,7 @@ Value:  v=DKIM1; k=rsa; p=${publicKeyBase64}
 
 
 # ───────────────────────────────────────────────────────────────────────────────
-# 3. DMARC RECORD - Tells receivers how to handle failed auth
+# 4. DMARC RECORD - Tells receivers how to handle failed auth
 # ───────────────────────────────────────────────────────────────────────────────
 #
 # DMARC (Domain-based Message Authentication, Reporting, and Conformance)

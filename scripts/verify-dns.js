@@ -70,6 +70,8 @@ async function verifySPF() {
     }
 }
 
+const fs = require('fs');
+
 async function verifyDKIM() {
     const dkimHost = `${SELECTOR}._domainkey.${DOMAIN}`;
     console.log(`\n🔍 Checking DKIM for ${dkimHost}...`);
@@ -79,6 +81,24 @@ async function verifyDKIM() {
 
         if (dkimRecord.includes('v=DKIM1')) {
             log('SUCCESS', 'DKIM record found', `${dkimRecord.substring(0, 50)}...`);
+            
+            // Cross-check DKIM payload matches local public.pem
+            const publicKeyPath = path.join(__dirname, '..', 'keys', 'public.pem');
+            if (fs.existsSync(publicKeyPath)) {
+                const publicKeyContent = fs.readFileSync(publicKeyPath, 'utf8');
+                const expectedBase64 = publicKeyContent
+                    .replace('-----BEGIN PUBLIC KEY-----', '')
+                    .replace('-----END PUBLIC KEY-----', '')
+                    .replace(/(\r\n|\n|\r)/gm, '');
+                
+                if (dkimRecord.includes(`p=${expectedBase64}`)) {
+                    log('SUCCESS', 'DKIM signature payload rigorously matches local keys/public.pem');
+                } else {
+                    log('ERROR', 'DKIM signature payload DOES NOT MATCH the local keys/public.pem! Update your DNS to match the generated keys.');
+                }
+            } else {
+                log('WARN', 'keys/public.pem not found locally, cannot securely verify if DNS matches local key.');
+            }
         } else {
             log('ERROR', 'DKIM record missing or invalid format (must contain v=DKIM1)');
         }

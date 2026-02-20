@@ -36,28 +36,6 @@ generate_key() {
     echo "msk_$(openssl rand -hex 24)"
 }
 
-get_public_ipv4() {
-    curl -4 -s ifconfig.me || echo ""
-}
-
-get_public_ipv6() {
-    curl -6 -s ifconfig.co || echo ""
-}
-
-# Function to update or add env var with QUOTES
-update_env() {
-    local key=$1
-    local value=$2
-    local file=$3
-    
-    if grep -q "^$key=" "$file"; then
-        # Use a different delimiter for sed and ensure quotes
-        sed -i "s|^$key=.*|$key=\"$value\"|" "$file"
-    else
-        echo "$key=\"$value\"" >> "$file"
-    fi
-}
-
 # ==========================================
 # 2. Install Dependencies
 # ==========================================
@@ -75,61 +53,28 @@ if ! command -v nginx &> /dev/null; then
     sudo apt-get install -y nginx
 fi
 
+# Load stream module if necessary (often dynamic in Ubuntu)
+if ! dpkg -l | grep -q libnginx-mod-stream; then
+    sudo apt-get install -y libnginx-mod-stream || true
+fi
+
 echo -e "${GREEN}✅ Dependencies installed.${NC}"
 
 # ==========================================
-# 3. Network Configuration (Auto-detect)
-# ==========================================
-
-echo -e "\n${YELLOW}🌐 Detecting Network Configuration...${NC}"
-
-IPV4=$(get_public_ipv4)
-IPV6=$(get_public_ipv6)
-
-echo "   IPv4: $IPV4"
-echo "   IPv6: $IPV6"
-
-# ==========================================
-# 4. Generate .env File
+# 3. Generate .env File
 # ==========================================
 
 ENV_FILE=".env"
 if [ ! -f "$ENV_FILE" ]; then
-    echo -e "\n${YELLOW}⚠️  .env file not found. Creating from scratch...${NC}"
-    touch "$ENV_FILE"
-fi
-
-echo -e "\n${GREEN}📝 Updating .env configuration...${NC}"
-
-# Generate API Key if not exists
-CURRENT_KEY=$(grep "^API_KEY=" "$ENV_FILE" | cut -d'"' -f2 | cut -d'=' -f2)
-if [ -z "$CURRENT_KEY" ]; then
+    echo -e "\n${YELLOW}⚠️  .env file not found. Creating from .env.example...${NC}"
+    cp .env.example "$ENV_FILE"
+    
+    # Generate a new API key for the user to use
     NEW_KEY=$(generate_key)
-    echo "   Generated new API Key: $NEW_KEY"
-    update_env "API_KEY" "$NEW_KEY" "$ENV_FILE"
+    echo -e "${GREEN}📝 Created .env file. Please edit it and set API_KEY=$NEW_KEY${NC}"
+else
+    echo -e "\n${GREEN}📝 .env file already exists. Please ensure it is fully configured.${NC}"
 fi
-
-# Network Settings
-update_env "MAIL_IPV4" "$IPV4" "$ENV_FILE"
-update_env "MAIL_IPV6" "$IPV6" "$ENV_FILE"
-update_env "MAIL_IP_PREFERENCE" "auto" "$ENV_FILE"
-
-# Domain Settings
-update_env "MAIL_DOMAIN" "$DOMAIN" "$ENV_FILE"
-update_env "MAIL_HOSTNAME" "mail.$DOMAIN" "$ENV_FILE"
-update_env "MAIL_FROM" "noreply@$DOMAIN" "$ENV_FILE"
-update_env "DKIM_SELECTOR" "default" "$ENV_FILE"
-
-# App Port (Run internally on 3000)
-update_env "API_PORT" "3000" "$ENV_FILE"
-
-# SSL (Disabled in Node, handled by Nginx)
-update_env "SSL_ENABLED" "false" "$ENV_FILE"
-
-# SMTP Security
-update_env "SMTP_TLS_REJECT_UNAUTHORIZED" "true" "$ENV_FILE"
-
-echo -e "${GREEN}✅ .env updated successfully.${NC}"
 
 # ==========================================
 # 5. Nginx & SSL Setup
@@ -177,10 +122,39 @@ sudo systemctl reload nginx
 # Obtain SSL Cert using Certbot Nginx plugin
 # This automatically modifies the Nginx config to add SSL
 if sudo certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$EMAIL" --redirect; then
-    echo -e "${GREEN}✅ SSL Certificate obtained and Nginx configured!${NC}"
+    echo -e "${GREEN}✅ SSL Certificate obtained and HTTP Nginx configured!${NC}"
 else
     echo -e "${RED}❌ SSL Setup Failed. Please check logs.${NC}"
     exit 1
+fi
+
+echo -e "\n${YELLOW}🔒 Configuring Nginx Stream for SMTP TLS...${NC}"
+
+# Configure Nginx Stream for SMTP (Port 465)
+if ! grep -q "stream {" /etc/nginx/nginx.conf; then
+    sudo bash -c "cat >> /etc/nginx/nginx.conf" <<EOF
+
+stream {
+    server {
+        # Listen on port 465 for implicit SSL/TLS
+        listen 465 ssl;
+        
+        # Forward everything to your Node.js SMTP server
+        proxy_pass 127.0.0.1:2525;
+        
+        # Point to your Certbot certificates
+        ssl_certificate /etc/letsencrypt/live/$DOMAIN/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/$DOMAIN/privkey.pem;
+        
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_ciphers HIGH:!aNULL:!MD5;
+    }
+}
+EOF
+    sudo systemctl reload nginx
+    echo -e "${GREEN}✅ Nginx SMTP Stream configured on port 465!${NC}"
+else
+    echo -e "${YELLOW}⚠️ Nginx stream block already exists. Skipping SMTP proxy injection.${NC}"
 fi
 
 # ==========================================
@@ -190,6 +164,7 @@ fi
 echo -e "\n${YELLOW}🚀 Finalizing...${NC}"
 
 echo -e "${GREEN}🎉 Setup Complete!${NC}"
-echo -e "   1. Start your app: ${YELLOW}pm2 start ecosystem.config.js${NC}"
-echo -e "   2. Your API is accessible at: ${GREEN}https://$DOMAIN${NC}"
-echo -e "   3. Your API Key is in .env"
+echo -e "   1. ${YELLOW}IMPORTANT:${NC} Edit your .env file and fill in MAIL_IPV4, MAIL_IPV6, and API_KEY"
+echo -e "   2. Start your app: ${YELLOW}pm2 start ecosystem.config.js${NC}"
+echo -e "   3. Your HTTP API is accessible at: ${GREEN}https://$DOMAIN${NC}"
+echo -e "   4. Your SMTP Server is accessible at: ${GREEN}smtps://$DOMAIN:465${NC}"
